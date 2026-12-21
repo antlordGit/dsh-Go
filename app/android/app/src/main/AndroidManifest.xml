@@ -39,6 +39,8 @@
     <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
     <!-- Optional "访问手机文件" mode: shared storage is bind-mounted at /sdcard in the Linux env. -->
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
     <uses-permission
         android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
@@ -459,6 +461,14 @@
             android:name="com.google.mlkit.common.internal.MlKitInitProvider"
             android:authorities="${applicationId}.mlkitinitprovider"
             tools:node="remove" />
+
+        <!-- 微信 OpenSDK 授权回调入口：包名必须是 <applicationId>.wxapi.WXEntryActivity。 -->
+        <activity
+            android:name="com.xiaoyao.accountbook.wxapi.WXEntryActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:taskAffinity="${applicationId}"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
     </application>
     <!-- Required to query activities that can process text, see:
          https://developer.android.com/training/package-visibility and
@@ -480,5 +490,7 @@
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE"/>
         </intent>
+        <!-- 微信 OpenSDK：Android 11+ 需要声明才能查询/拉起微信。 -->
+        <package android:name="com.tencent.mm" />
     </queries>
 </manifest>

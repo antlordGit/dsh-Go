@@ -117,7 +117,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "io.github.ccch1mneyyy.dsh_app"
+        applicationId = "com.xiaoyao.accountbook"
         if (variantSuffix.isNotEmpty()) applicationIdSuffix = variantSuffix
         manifestPlaceholders["appLabel"] = when {
             runBuild -> "DSH Run"
@@ -271,6 +271,8 @@ dependencies {
     // Apache-2.0: the app's clips (launch/LaunchClipPlugin.kt). Its one-item repeat buffers the
     // next round before the seam, so a video wallpaper loops without a pause; MediaPlayer's didn't.
     implementation("androidx.media3:media3-exoplayer:1.8.0")
+    // 微信 OpenSDK（逍遥记微信登录）：SendAuth 授权与 WXEntryActivity 回调。
+    implementation("com.tencent.mm.opensdk:wechat-sdk-android:6.8.30")
 }
 
 if (variantSuffix.isNotEmpty()) {

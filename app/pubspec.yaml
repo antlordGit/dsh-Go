@@ -60,6 +60,9 @@ dependencies:
     path: ../packages/dsh_remote
   dsh_tavern:
     path: ../packages/dsh_tavern
+  # 逍遥记（fork 自有业务）：纯 Flutter/Dart 复刻 app-uni，见 packages/xiaoyaoji/README.md。
+  xiaoyaoji:
+    path: ../packages/xiaoyaoji
   # Files only: what the app installs on a computer to run agents there.
   dsh_agent_host:
     path: ../runtime/agent-host

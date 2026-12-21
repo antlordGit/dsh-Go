@@ -82,6 +82,7 @@ flowchart TB
 | `packages/dsh_client/` | 纯 Dart DSH Web API 客户端（连接/RPC/mux/事件/各域 API/Transcript） | `packages/dsh_client/lib/dsh_client.dart` |
 | `packages/dsh_remote/` | 远程传输栈（账号、Relay WS、WebRTC、Noise IK、`RemoteTunnelCarrier`、备份、远程 WebUI） | `packages/dsh_remote/lib/dsh_remote.dart` |
 | `packages/dsh_tavern/` | SillyTavern 兼容纯 Dart 酒馆引擎（角色卡/世界书/宏/正则；AGPL 上游见 `THIRD_PARTY_NOTICES.md`） | `packages/dsh_tavern/lib/dsh_tavern.dart` |
+| `packages/xiaoyaoji/` | fork 自有业务「逍遥记」：纯 Flutter/Dart 复刻 `app-uni`（阶段7已完成实体页路由收口、barrel 与跨域生命周期接线；`lib/src/{app,core,shared,native,features}` 分层，契约冻结在 `core/contracts/`；三端原生 seam `xiaoyaoji/external_file`、`biometric`、`device_info`、`file_picker`、`links`、`media` 已实现；微信登录 `xiaoyaoji/wechat` Android 已接 OpenSDK、iOS 以 `canImport(WechatOpenSDK)` 接入、鸿蒙明确不可用，`push` 仍按不可用态保留；银行 CSV/XLSX/文本 PDF（含加密与 ObjStm）解析、Office 加密包解密与图片标注适配器已接入） | `packages/xiaoyaoji/README.md` |
 | `packages/dartssh2/` | vendored SSH 客户端与压缩补丁 | `packages/dartssh2/VENDORED.md` |
 | `runtime/` | DSH 运行时构建、锁定依赖、直启/引导、tawcroot、补丁测试 | `runtime/build-runtime.sh`、`runtime/lib/rtbuild.py`、`runtime/locks/`、`runtime/tawcroot/` |
 | `runtime/patches/` | 上游 DSH 补丁链（唯一应用顺序 + 双哈希锁 + 平台集合） | `runtime/patches/series`、`runtime/patches/pins.json` |
@@ -99,7 +100,7 @@ flowchart TB
 | `tooling/` | 跨端打包、热重载、发布、三端门禁、鲸屿 3D 构建、文档检查与手机评测工具 | `tooling/build-apk.sh`、`tooling/dev-run.sh`、`tooling/ios/`、`tooling/ohos/`、`tooling/whale-island/` |
 | `docs/` | 架构地图（本文）、设计规范、用户指南、插件/宠物/Live2D 指南、发版说明 | `docs/architecture.md`、`docs/release.md`（详见 §5） |
 | `.github/workflows/` | 通用 CI、三端构建、发布与门禁工作流 | `.github/workflows/ci.yml`、`.github/workflows/pr-gate.yml` |
-| `.agents/skills/` | 内部流程技能（`pr` / `review` / `audit` / `bug` / `vuln-check` / `flutter-motion`） | `.agents/skills/review/SKILL.md` |
+| `.agents/skills/` | 内部流程技能（`pr` / `review` / `audit` / `bug` / `vuln-check` / `flutter-motion`）与前端设计技能 `design-taste-frontend`（上游 [taste-skill](https://github.com/Leonxlnx/taste-skill) v2.6.0 精简包，更新时整包替换，勿手改） | `.agents/skills/review/SKILL.md` |
 
 ## 2. 六条核心数据流与事实源
 
@@ -198,6 +199,7 @@ DeepSeek 对话导入由 `packages/dsh_client/lib/src/deepseek_import_api.dart` 
 
 | 功能垂线 | UI 入口 | State / 核心逻辑 | Client / Bridge / 原生 / 云端 | 关键契约 / 生成脚本 | 最小验证命令 |
 |---|---|---|---|---|---|
+| **逍遥记（xiaoyaoji）** | `packages/xiaoyaoji/lib/src/app/xiaoyaoji_app.dart`、`xiaoyaoji_router.dart`、`features/*/pages` | `packages/xiaoyaoji/lib/xiaoyaoji.dart` barrel；`XiaoyaojiRoutes`/`PermissionStore`；前台门禁下暂停/冻结/消息轮询，公告与外部文件队列；图片检索页 `RouteAware`；图片相册/文件夹复用宿主 `image_picker`/`file_picker` 选图；银行 CSV/XLSX/PDF 解析 `bank_parser_service.dart`（PDF 文本抽取/解密 `pdf_text_service.dart`、工行专用 `bank_icbc_pdf.dart`、平安专用 `bank_pingan_pdf.dart`、Office 解密 `office_decrypt_service.dart`、XLSX 读取 `xlsx_reader_service.dart`）；图片标注 `photo_label_service.dart` | `packages/xiaoyaoji/lib/src/core/api/` 与各 feature API；原生 seam：`xiaoyaoji/external_file`、`biometric`、`device_info`、`file_picker`、`links`、`media`、`wechat`（Android `XiaoyaojiNativePlugin.kt`/iOS `XiaoyaojiNativeChannels.swift`/鸿蒙 `XiaoyaojiNativePlugin.ets` 已实现，未真机验证；微信 Android 接 OpenSDK、iOS 需链接 `WechatOpenSDK`、鸿蒙明确不可用）；`push` 保留不可用态 | 59 路由契约、21 API 模块；聊天/AI 问答/dsh-agent/LLM 对话明确排除（大模型管理列表/编辑页已实现）；`README.md` 记录页面与缺口 | `export PATH=/Users/chenzhiwei/development/flutter/bin:$PATH && dart format lib && dart analyze`（在 `packages/xiaoyaoji`）；`flutter analyze --no-pub`（在 `app`） |
 | **外壳、三模式与深链** | `app/lib/ui/shell/root_gate.dart`、`app/lib/ui/shell/home_shell.dart`、`app/lib/ui/modes/mode_switch.dart`、`app/lib/ui/features/feature_catalog.dart`、`app/lib/ui/settings/slim_mode_section.dart`、`app/lib/ui/onboarding/slim_step.dart` | `app/lib/main.dart`、`app/lib/app.dart`、`app/lib/state/app_mode_state.dart`、`app/lib/state/ui_mode_state.dart`、`app/lib/state/slim_mode_state.dart`、`app/lib/links/page_links.dart`、`app/lib/ui_config/` | `dsh/app`、`dsh/links`、`dsh/shortcuts` | 新页用 `AppPage`；守 `app/test/arch/import_direction_test.dart` 与 `app/test/ui_config/schema_sync_test.dart` | `(cd app && flutter test test/arch/ test/ui_config/schema_sync_test.dart)` |
 | **对话页与流式渲染** | `app/lib/ui/chat/chat_screen.dart`、`app/lib/ui/chat/chat_list.dart`、`app/lib/ui/chat/chat_rows.dart`、`app/lib/ui/chat/chat_rows_cache.dart`、`app/lib/ui/chat/render/` | `app/lib/state/chat_state.dart`、`app/lib/state/reply_versions_state.dart`、`app/lib/state/cot_translation_state.dart` | `packages/dsh_client/lib/src/session_api.dart`、`packages/dsh_client/lib/src/messages_api.dart`、`packages/dsh_client/lib/src/transcript.dart`、`packages/dsh_client/lib/src/mux.dart` | 守 §2.3 流式性能契约；改行模型必跑 chat 行缓存与几何回归 | `(cd app && flutter test test/chat/chat_rows_test.dart test/chat/chat_rows_cache_test.dart test/chat/stream_geometry_test.dart)` |
 | **会话列表、搜索与安全删除** | `app/lib/ui/shell/sessions_drawer.dart`、`app/lib/ui/shell/session_search_page.dart`、`app/lib/ui/session/`、`app/lib/ui/replay/` | `app/lib/state/sessions_state.dart`、`app/lib/state/session_deletion_state.dart`、`app/lib/state/session_export.dart`、`app/lib/state/session_search.dart` | `packages/dsh_client/lib/src/session_deletion_api.dart`、`runtime/bridge/dsh-go-bridge/lib/session-deletion.js`、`runtime/patches/dsh-session-persistence-jsonl.diff` | 删除前必先读 `/sessions/deletion` `supported:true`；各包删除接缝须与 `runtime/session-deletion/core.mjs` 一起安装 | `node --test runtime/tests/*deletion*.test.mjs` + `(cd packages/dsh_client && dart test)` |
@@ -289,11 +291,12 @@ DeepSeek 对话导入由 `packages/dsh_client/lib/src/deepseek_import_api.dart` 
 - [`docs/guide/README.md`](guide/README.md) · [`docs/guide/harmony/README.md`](guide/harmony/README.md) — App 双语用户指南（常规版与鸿蒙版，内置教学技能真源）
 - [`docs/plugins/README.md`](plugins/README.md) · [`sdk/plugin-kit/README.md`](../sdk/plugin-kit/README.md) · [`market/README.md`](../market/README.md) — 插件作者教程、SDK 手册与插件市场
 - [`docs/pets/README.md`](pets/README.md) · [`docs/live2d/README.md`](live2d/README.md) — 宠物包与 Live2D 伙伴素材作者指南
-- [`packages/dsh_client/README.md`](../packages/dsh_client/README.md) · [`packages/dsh_remote/README.md`](../packages/dsh_remote/README.md) · [`packages/dsh_tavern/README.md`](../packages/dsh_tavern/README.md) · [`runtime/media/dsh-media/README.md`](../runtime/media/dsh-media/README.md) — 核心包与捆绑插件入口
+- [`packages/dsh_client/README.md`](../packages/dsh_client/README.md) · [`packages/dsh_remote/README.md`](../packages/dsh_remote/README.md) · [`packages/dsh_tavern/README.md`](../packages/dsh_tavern/README.md) · [`packages/xiaoyaoji/README.md`](../packages/xiaoyaoji/README.md) · [`runtime/media/dsh-media/README.md`](../runtime/media/dsh-media/README.md) — 核心包与捆绑插件入口
 
 ### 5.3 设计与协议规范登记表（`docs/design/` 全量登记）
 - **桥接与原生插件**：
   - [`docs/design/bridge-contract.md`](design/bridge-contract.md) — Bridge `/dsh-go/v1/*` HTTP/WS 协议契约
+  - [`docs/design/xiaoyaoji-replication-plan.md`](design/xiaoyaoji-replication-plan.md) — 逍遥记 app-uni 到 Flutter 的全量页面、生命周期、权限和后台功能复刻计划
   - [`docs/design/multi-backend-agents.md`](design/multi-backend-agents.md) — 外部 Agent 的主机所有权、事件顺序、输入与取消、ask_dsh
   - [`docs/design/native-plugins-protocol.md`](design/native-plugins-protocol.md) — 原生插件协议 v1（清单/调用/流/媒体/文件）
   - [`docs/design/native-plugins-views.md`](design/native-plugins-views.md) — 声明式插件视图 DSL、组件与预算规格

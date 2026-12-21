@@ -100,6 +100,11 @@ class MediaPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandle
             "saveImage" -> saveImage(call, result)
             "saveVideoFile" -> saveVideoFile(call, result)
             "openSettings" -> result.success(openSettings())
+            "photoAccessStatus" -> result.success(photoAccessStatus())
+            "requestPhotoAccess" -> requestPhotoAccess(result)
+            "listAuthorizedPhotos" -> withPhotoAccess(result) {
+                listAuthorizedPhotos(call.argument<Int>("offset") ?: 0, call.argument<Int>("limit") ?: 100)
+            }
             "recentPhotos" -> withPhotoAccess(result) { recentPhotos(call.argument<Int>("limit") ?: 20) }
             "readPhoto" -> withPhotoAccess(result) { readPhoto(call.argument<String>("id"), call.argument<Int>("maxEdge") ?: 512) }
             else -> result.notImplemented()
@@ -130,9 +135,71 @@ class MediaPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandle
         }
     }
 
+    private fun photoAccessStatus(): String = if (canReadPhotos()) "authorized" else "denied"
+
+    private fun requestPhotoAccess(result: MethodChannel.Result) {
+        if (canReadPhotos()) return result.success(photoAccessStatus())
+        val host = activity?.activity
+        if (!reads.waiting && host == null) return result.error("permission", "no activity to ask for photo access", null)
+        val owner = reads.owner
+        val denied = { result.success(photoAccessStatus()) }
+        if (!reads.enqueue(owner, { result.success(photoAccessStatus()) }, denied)) return
+        val requested = if (Build.VERSION.SDK_INT >= 34) {
+            arrayOf(Manifest.permission.READ_MEDIA_IMAGES, "android.permission.READ_MEDIA_VISUAL_USER_SELECTED")
+        } else if (Build.VERSION.SDK_INT >= 33) {
+            arrayOf(Manifest.permission.READ_MEDIA_IMAGES)
+        } else {
+            arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
+        }
+        try {
+            host!!.requestPermissions(requested, READ_REQUEST)
+        } catch (_: Exception) {
+            reads.resolve(false)
+        }
+    }
+
     private fun canReadPhotos(): Boolean =
-        context.checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED ||
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && Environment.isExternalStorageManager()
+        if (Build.VERSION.SDK_INT >= 33) {
+            context.checkSelfPermission(Manifest.permission.READ_MEDIA_IMAGES) == PackageManager.PERMISSION_GRANTED ||
+                Build.VERSION.SDK_INT >= 34 && context.checkSelfPermission("android.permission.READ_MEDIA_VISUAL_USER_SELECTED") == PackageManager.PERMISSION_GRANTED
+        } else {
+            context.checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED ||
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && Environment.isExternalStorageManager()
+        }
+
+    private fun listAuthorizedPhotos(offset: Int, limit: Int): Map<String, Any?> {
+        val columns = arrayOf(
+            MediaStore.Images.Media._ID,
+            MediaStore.Images.Media.DISPLAY_NAME,
+            MediaStore.Images.Media.DATE_TAKEN,
+            MediaStore.Images.Media.DATE_ADDED,
+            MediaStore.Images.Media.SIZE,
+        )
+        val wanted = limit.coerceIn(1, 200)
+        val items = ArrayList<Map<String, Any?>>()
+        val cursor = context.contentResolver.query(
+            MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+            columns,
+            null,
+            null,
+            "${MediaStore.Images.Media.DATE_ADDED} DESC",
+        ) ?: throw IOException("MediaStore is unavailable")
+        cursor.use {
+            if (offset > 0) it.moveToPosition(offset - 1)
+            while (items.size < wanted && it.moveToNext()) {
+                val id = it.getLong(0).toString()
+                val taken = it.getLong(2).takeIf { value -> value > 0 } ?: it.getLong(3) * 1000
+                items += mapOf(
+                    "id" to id,
+                    "name" to it.getString(1),
+                    "taken_at_ms" to taken,
+                    "revision" to "${taken}:${it.getLong(4)}",
+                )
+            }
+        }
+        val next: Int? = (offset + items.size).takeIf { items.size == wanted }
+        return mapOf<String, Any?>("items" to items, "next" to next)
+    }
 
     private fun recentPhotos(limit: Int): List<Map<String, Any?>> {
         val columns = arrayOf(

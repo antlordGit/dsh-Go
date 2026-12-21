@@ -26,3 +26,8 @@
 -dontwarn org.bouncycastle.**
 -keep class org.conscrypt.** { *; }
 -keep class io.github.muntashirakon.adb.** { *; }
+
+# 微信 OpenSDK 回调通过固定类名启动，不能被 R8 重命名或移除。
+-keep class com.xiaoyao.accountbook.wxapi.WXEntryActivity { *; }
+-keep class io.github.ccch1mneyyy.dsh_app.xiaoyaoji.XiaoyaojiWechatAuth { *; }
+-keep class com.tencent.mm.opensdk.** { *; }

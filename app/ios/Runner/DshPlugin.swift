@@ -57,6 +57,7 @@ final class DshPlugin: NSObject, FlutterPlugin, FlutterSceneLifeCycleDelegate {
   private let links: LinksChannel
   private let shortcuts: ShortcutsChannel
   private let shares: ShareChannel
+  private let xiaoyaojiExternal: XiaoyaojiExternalFileChannel
   private let keep: [AnyObject]
 
   static func register(with registrar: any FlutterPluginRegistrar) {
@@ -70,7 +71,16 @@ final class DshPlugin: NSObject, FlutterPlugin, FlutterSceneLifeCycleDelegate {
     links = LinksChannel(messenger: messenger)
     shortcuts = ShortcutsChannel(messenger: messenger)
     shares = ShareChannel(messenger: messenger)
+    xiaoyaojiExternal = XiaoyaojiExternalFileChannel(messenger: messenger)
     keep = [
+      xiaoyaojiExternal,
+      XiaoyaojiBiometricChannel(messenger: messenger),
+      XiaoyaojiDeviceInfoChannel(messenger: messenger),
+      XiaoyaojiFilePickerChannel(messenger: messenger),
+      XiaoyaojiLinksChannel(messenger: messenger),
+      XiaoyaojiMediaChannel(messenger: messenger),
+      XiaoyaojiWechatChannel(messenger: messenger),
+      XiaoyaojiUnavailableChannels(messenger: messenger),
       GuestChannel(messenger: messenger, kernel: NativeGuestKernelAccess.shared, support: Result {
         try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask,
           appropriateFor: nil, create: true)
@@ -121,6 +131,14 @@ final class DshPlugin: NSObject, FlutterPlugin, FlutterSceneLifeCycleDelegate {
     return !URLContexts.isEmpty
   }
 
+  @objc(scene:continueUserActivity:)
+  func scene(_ scene: UIScene, continue userActivity: NSUserActivity) -> Bool {
+    if XiaoyaojiWechatChannel.active?.handleUniversalLink(userActivity) == true {
+      return true
+    }
+    return false
+  }
+
   /// A share left while the app was away; the wake-up address isn't always what brought it back.
   @objc(sceneWillEnterForeground:)
   func sceneWillEnterForeground(_ scene: UIScene) {
@@ -140,6 +158,10 @@ final class DshPlugin: NSObject, FlutterPlugin, FlutterSceneLifeCycleDelegate {
   }
 
   private func open(_ url: URL) {
+    if XiaoyaojiWechatChannel.active?.handleOpenURL(url) == true {
+      return
+    }
+    xiaoyaojiExternal.accept(url)
     if url == ShareInbox.wakeUp {
       shares.drain()
     } else if let tap = IOSLiveActivity.tap(url) {
@@ -259,7 +281,7 @@ private final class LinksChannel {
 /// The home screen's quick actions. 新对话 and 语音输入 are declared in Info.plist, the
 /// latest conversations are set from Dart, and the system shows four in all.
 private final class ShortcutsChannel {
-  private static let prefix = "io.github.ccch1mneyyy.dshgo."
+  private static let prefix = "com.xiaoyao.accountbook."
   private static let recentShown = 2
 
   private let channel: FlutterMethodChannel
@@ -715,9 +737,74 @@ private final class MediaChannel {
           return result(FlutterError(code: "invalid", message: "invalid local video", details: nil))
         }
         Self.saveVideo(file, name: name, result: result)
+      case "photoAccessStatus": result(Self.photoAccessStatus())
+      case "requestPhotoAccess": Self.requestPhotoAccess(result: result)
+      case "listAuthorizedPhotos":
+        let args = arguments(call)
+        Self.listAuthorizedPhotos(offset: args["offset"] as? Int ?? 0, limit: args["limit"] as? Int ?? 100, result: result)
+      case "readPhoto":
+        let args = arguments(call)
+        Self.readPhoto(id: args["id"] as? String ?? "", maxEdge: args["maxEdge"] as? Int ?? 1024, result: result)
       case "openSettings": openAppSettings(UIApplication.openSettingsURLString, result: result)
       default: result(FlutterMethodNotImplemented)
       }
+    }
+  }
+
+  private static func photoAccessStatus() -> String {
+    switch PHPhotoLibrary.authorizationStatus(for: .readWrite) {
+    case .authorized: return "authorized"
+    case .limited: return "limited"
+    case .notDetermined: return "notDetermined"
+    case .restricted: return "restricted"
+    case .denied: return "denied"
+    @unknown default: return "denied"
+    }
+  }
+
+  private static func requestPhotoAccess(result: @escaping FlutterResult) {
+    let status = PHPhotoLibrary.authorizationStatus(for: .readWrite)
+    if status != .notDetermined {
+      return result(photoAccessStatus())
+    }
+    PHPhotoLibrary.requestAuthorization(for: .readWrite) { _ in
+      onMain { result(photoAccessStatus()) }
+    }
+  }
+
+  private static func listAuthorizedPhotos(offset: Int, limit: Int, result: @escaping FlutterResult) {
+    let assets = PHAsset.fetchAssets(with: .image, options: nil)
+    let start = max(0, offset)
+    let end = min(assets.count, start + max(1, min(limit, 200)))
+    var items: [[String: Any]] = []
+    if start < end {
+      for index in start..<end {
+        let asset = assets.object(at: index)
+        let taken = asset.creationDate.map { Int($0.timeIntervalSince1970 * 1000) } ?? 0
+        let revision = asset.modificationDate.map { String($0.timeIntervalSince1970) } ?? "0"
+        items.append(["id": asset.localIdentifier, "name": asset.localIdentifier, "taken_at_ms": taken, "revision": revision])
+      }
+    }
+    result(["items": items, "next": end < assets.count ? end : 0])
+  }
+
+  private static func readPhoto(id: String, maxEdge: Int, result: @escaping FlutterResult) {
+    let assets = PHAsset.fetchAssets(withLocalIdentifiers: [id], options: nil)
+    guard let asset = assets.firstObject else {
+      return result(FlutterError(code: "missing", message: "photo not found", details: nil))
+    }
+    let edge = max(64, min(2048, maxEdge))
+    let scale = min(1.0, Double(edge) / Double(max(1, max(asset.pixelWidth, asset.pixelHeight))))
+    let size = CGSize(width: max(1, Int(Double(asset.pixelWidth) * scale)), height: max(1, Int(Double(asset.pixelHeight) * scale)))
+    let options = PHImageRequestOptions()
+    options.deliveryMode = .highQualityFormat
+    options.resizeMode = .exact
+    options.isNetworkAccessAllowed = true
+    PHImageManager.default().requestImage(for: asset, targetSize: size, contentMode: .aspectFit, options: options) { image, _ in
+      guard let image, let data = image.jpegData(compressionQuality: 0.85) else {
+        return onMain { result(FlutterError(code: "failed", message: "photo could not be decoded", details: nil)) }
+      }
+      onMain { result(["bytes": FlutterStandardTypedData(bytes: data), "width": image.size.width, "height": image.size.height, "mime_type": "image/jpeg"]) }
     }
   }
 

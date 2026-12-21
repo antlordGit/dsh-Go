@@ -44,6 +44,7 @@ import '../terminal/terminal_page.dart';
 import '../theme/app_icons.dart';
 import '../web/web_target.dart';
 import '../workspace/workspaces_page.dart';
+import '../xiaoyaoji/xiaoyaoji_section.dart' show xiaoyaojiFeatureSection;
 import 'feature_widgets.dart' show openSessionInChat;
 import 'jobs_page.dart';
 import 'permission_page.dart';
@@ -419,6 +420,7 @@ final featureSections = <FeatureSection>[
       web: const DshWebTarget(),
     ),
   ]),
+  xiaoyaojiFeatureSection,
   // The same pages as in 设置 (one home, one name), for people who look
   // here first; 全部设置 follows them (AllFeaturesPage).
   FeatureSection.localized((l10n) => l10n.commonSettings, [
